@@ -40,3 +40,10 @@ Thumbs.db
 .env
 *.pem
 *.key
+
+# Go
+mailer_go/mailer_go
+*.exe
+*.test
+*.out
+vendor/
