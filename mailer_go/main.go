@@ -97,38 +97,34 @@ func sendEmail(cfg *Config, receiver, body, subject string) error {
 	msg.WriteString("\r\n")
 	msg.WriteString(body)
 
+	client, err := smtp.Dial(addr)
+	if err != nil {
+		return fmt.Errorf("smtp dial: %w", err)
+	}
+	defer client.Close()
+
 	if cfg.UseTLS {
-		conn, err := tls.Dial("tcp", addr, &tls.Config{ServerName: cfg.Host})
-		if err != nil {
-			return fmt.Errorf("TLS dial: %w", err)
-		}
-		client, err := smtp.NewClient(conn, cfg.Host)
-		if err != nil {
-			return fmt.Errorf("SMTP client: %w", err)
-		}
-		defer client.Close()
-		if err = client.StartTLS(nil); err != nil {
+		if err = client.StartTLS(&tls.Config{ServerName: cfg.Host}); err != nil {
 			return fmt.Errorf("STARTTLS: %w", err)
 		}
-		if err = client.Auth(auth); err != nil {
-			return fmt.Errorf("auth: %w", err)
-		}
-		if err = client.Mail(cfg.Username); err != nil {
-			return fmt.Errorf("mail: %w", err)
-		}
-		if err = client.Rcpt(receiver); err != nil {
-			return fmt.Errorf("rcpt: %w", err)
-		}
-		w, err := client.Data()
-		if err != nil {
-			return fmt.Errorf("data: %w", err)
-		}
-		io.WriteString(w, msg.String())
-		w.Close()
-		return nil
 	}
 
-	return smtp.SendMail(addr, auth, cfg.Username, []string{receiver}, []byte(msg.String()))
+	if err = client.Auth(auth); err != nil {
+		return fmt.Errorf("auth: %w", err)
+	}
+	if err = client.Mail(cfg.Username); err != nil {
+		return fmt.Errorf("mail: %w", err)
+	}
+	if err = client.Rcpt(receiver); err != nil {
+		return fmt.Errorf("rcpt: %w", err)
+	}
+	w, err := client.Data()
+	if err != nil {
+		return fmt.Errorf("data: %w", err)
+	}
+	io.WriteString(w, msg.String())
+	w.Close()
+	return nil
 }
 
 func main() {
